@@ -1,31 +1,32 @@
 FROM node:20-slim
 
-# Install system build dependencies
+# Install system dependencies
 RUN apt-get update && apt-get install -y \
-    git \
-    build-essential \
-    pkg-config \
-    libssl-dev \
-    zip \
+    curl \
     unzip \
+    libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Compile zsign natively
-RUN git clone https://github.com/zhlynn/zsign.git /tmp/zsign \
-    && cd /tmp/zsign/build/linux \
-    && make \
-    && mv zsign /usr/local/bin/ \
-    && rm -rf /tmp/zsign
+# Install precompiled zsign binary
+RUN curl -L https://github.com/zhlynn/zsign/releases/download/v1.1.1/zsign-linux-x86_64.tar.gz -o /tmp/zsign.tar.gz \
+    && tar -xzf /tmp/zsign.tar.gz -C /usr/local/bin/ \
+    && chmod +x /usr/local/bin/zsign \
+    && rm /tmp/zsign.tar.gz
 
 WORKDIR /app
 
-# COPY ALL FILES FIRST so package.json is guaranteed to exist
+# Copy files from current build context
 COPY . .
 
-# Install dependencies quietly
+# If package.json ended up inside a subfolder (e.g. Tlsigndev/ or tlsign/app/), 
+# move everything up to /app root automatically before running npm
+RUN if [ ! -f package.json ]; then \
+      cp -r ./*/* . 2>/dev/null || true; \
+    fi
+
+# Install dependencies
 RUN npm install --omit=dev
 
-# Expose server port
 EXPOSE 3000
 
 CMD ["node", "server.js"]
