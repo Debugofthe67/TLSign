@@ -1,0 +1,4 @@
+node_modules/
+uploads/
+downloads/
+.DS_Store
