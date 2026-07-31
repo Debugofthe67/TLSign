@@ -1,21 +1,17 @@
 FROM node:20-slim
 
-# Install C++ toolchain, OpenSSL, and unzip
+# Install runtime dependencies (OpenSSL, curl, and unzip)
 RUN apt-get update && apt-get install -y \
-    git \
-    build-essential \
-    libssl-dev \
-    zip \
-    unzip \
     curl \
+    unzip \
+    libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Clone and compile zsign
-RUN git clone https://github.com/zhlynn/zsign.git /tmp/zsign \
-    && cd /tmp/zsign \
-    && g++ *.cpp common/*.cpp -lcrypto -O3 -o zsign \
-    && mv zsign /usr/local/bin/ \
-    && rm -rf /tmp/zsign
+# Download pre-compiled zsign v1.1.1 binary directly
+RUN curl -L https://github.com/zhlynn/zsign/releases/download/v1.1.1/zsign-linux-x86_64.tar.gz -o /tmp/zsign.tar.gz \
+    && tar -xzf /tmp/zsign.tar.gz -C /usr/local/bin/ \
+    && chmod +x /usr/local/bin/zsign \
+    && rm /tmp/zsign.tar.gz
 
 WORKDIR /app
 
@@ -23,7 +19,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install --production
 
-# Copy source code
+# Copy application source code
 COPY . .
 
 # Expose Railway PORT
