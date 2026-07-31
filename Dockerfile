@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y \
     libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install precompiled zsign binary
+# Download pre-compiled zsign v1.1.1 binary
 RUN curl -L https://github.com/zhlynn/zsign/releases/download/v1.1.1/zsign-linux-x86_64.tar.gz -o /tmp/zsign.tar.gz \
     && tar -xzf /tmp/zsign.tar.gz -C /usr/local/bin/ \
     && chmod +x /usr/local/bin/zsign \
@@ -15,13 +15,22 @@ RUN curl -L https://github.com/zhlynn/zsign/releases/download/v1.1.1/zsign-linux
 
 WORKDIR /app
 
-# Copy files from current build context
+# Copy full repository content into container
 COPY . .
 
-# If package.json ended up inside a subfolder (e.g. Tlsigndev/ or tlsign/app/), 
-# move everything up to /app root automatically before running npm
+# Detect if package.json is in a subfolder and move files up to /app
 RUN if [ ! -f package.json ]; then \
-      cp -r ./*/* . 2>/dev/null || true; \
+      FOUND=$(find . -maxdepth 3 -name "package.json" -not -path "*/node_modules/*" | head -n 1); \
+      if [ -n "$FOUND" ]; then \
+        DIR=$(dirname "$FOUND"); \
+        echo "--> Auto-detected package.json in subfolder: $DIR. Moving files to /app..."; \
+        cp -r "$DIR"/* . ; \
+      fi \
+    fi
+
+# Verify package.json is now present before npm runs
+RUN if [ ! -f package.json ]; then \
+      echo "ERROR: package.json missing! Check if it is committed to Git." && exit 1; \
     fi
 
 # Install dependencies
