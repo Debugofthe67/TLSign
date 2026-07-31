@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y \
     libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Download pre-compiled zsign v1.1.1 binary directly
+# Download and extract the official pre-compiled zsign binary directly to /usr/local/bin
 RUN curl -L https://github.com/zhlynn/zsign/releases/download/v1.1.1/zsign-linux-x86_64.tar.gz -o /tmp/zsign.tar.gz \
     && tar -xzf /tmp/zsign.tar.gz -C /usr/local/bin/ \
     && chmod +x /usr/local/bin/zsign \
@@ -15,11 +15,13 @@ RUN curl -L https://github.com/zhlynn/zsign/releases/download/v1.1.1/zsign-linux
 
 WORKDIR /app
 
-# Install app dependencies
+# Copy package files first to leverage Docker layer caching
 COPY package*.json ./
-RUN npm install --production
 
-# Copy application source code
+# Install npm dependencies (using --omit=dev to quiet npm warnings)
+RUN npm install --omit=dev
+
+# Copy the rest of your application code
 COPY . .
 
 # Expose Railway PORT
