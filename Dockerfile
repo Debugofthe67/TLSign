@@ -1,13 +1,13 @@
 FROM node:20-slim
 
-# Install system dependencies (curl and unzip)
+# Install system dependencies
 RUN apt-get update && apt-get install -y \
     curl \
     unzip \
     libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Download pre-compiled zsign v1.1.1 binary directly
+# Install pre-compiled zsign binary
 RUN curl -L https://github.com/zhlynn/zsign/releases/download/v1.1.1/zsign-linux-x86_64.tar.gz -o /tmp/zsign.tar.gz \
     && tar -xzf /tmp/zsign.tar.gz -C /usr/local/bin/ \
     && chmod +x /usr/local/bin/zsign \
@@ -15,16 +15,15 @@ RUN curl -L https://github.com/zhlynn/zsign/releases/download/v1.1.1/zsign-linux
 
 WORKDIR /app
 
-# Copy all files into container
+# Copy repo content
 COPY . .
 
-# Print directory contents in Railway build logs for verification
-RUN ls -la
+# DEBUG: Print all files copied into /app so we can inspect Railway's context
+RUN echo "=== FILES IN /app ===" && ls -la /app
 
 # Install dependencies
 RUN npm install --omit=dev
 
-# Dynamic Railway Port
 EXPOSE 3000
 
 CMD ["node", "server.js"]
