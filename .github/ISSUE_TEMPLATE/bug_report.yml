@@ -1,0 +1,52 @@
+name: Bug Report
+description: Create a report to help us fix a bug or issue.
+title: "[BUG]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report an issue! Please fill out the form below as completely as possible.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: A clear and concise description of what the bug is.
+      placeholder: Describe what happened...
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps To Reproduce
+      description: Steps to reproduce the behavior.
+      placeholder: |
+        1. Go to 'http://localhost:8080'
+        2. Upload '.ipa' and '.p12' files
+        3. Click 'Sign IPA'
+        4. See error
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Deployment Environment
+      description: How are you running TLSign?
+      options:
+        - Docker Container (Recommended)
+        - Native Node.js (Local execution)
+        - Other / Custom Server
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Terminal / Docker Logs
+      description: Copy and paste relevant server logs or docker output here.
+      render: shell
+    validations:
+      required: false
