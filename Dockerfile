@@ -1,10 +1,11 @@
 FROM node:20-slim
 
-# Install runtime utilities
+# Install system dependencies (curl, unzip, libssl, and plistutil)
 RUN apt-get update && apt-get install -y \
     curl \
     unzip \
     libssl-dev \
+    plistutil \
     && rm -rf /var/lib/apt/lists/*
 
 # Download pre-compiled zsign v1.1.1 binary
@@ -15,10 +16,8 @@ RUN curl -L https://github.com/zhlynn/zsign/releases/download/v1.1.1/zsign-linux
 
 WORKDIR /app
 
-# Copy all repository content
 COPY . .
 
-# Install dependencies cleanly
 RUN npm install --omit=dev
 
 EXPOSE 3000
