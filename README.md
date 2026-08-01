@@ -31,6 +31,12 @@ TLSign provides a web browser interface for uploading and digitally signing iOS 
 
 ## Quick Command Reference
 
+### Clone Repo
+
+```bash
+git clone https://github.com/debugofhe67/TLSign
+cd TLSign
+
 ### Docker Commands (Recommended)
 
 1. Build the Container Image:
