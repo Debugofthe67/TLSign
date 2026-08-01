@@ -1,11 +1,12 @@
 FROM node:20-slim
 
-# Install system dependencies (curl, unzip, libssl, and plistutil)
+# Install system dependencies
+# NOTE: libplist-utils installs the 'plistutil' binary
 RUN apt-get update && apt-get install -y \
     curl \
     unzip \
     libssl-dev \
-    plistutil \
+    libplist-utils \
     && rm -rf /var/lib/apt/lists/*
 
 # Download pre-compiled zsign v1.1.1 binary
