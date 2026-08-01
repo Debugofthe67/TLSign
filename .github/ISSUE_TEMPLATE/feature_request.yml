@@ -1,0 +1,21 @@
+name: Feature Request
+description: Suggest an idea or enhancement for TLSign.
+title: "[FEATURE]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: feature-description
+    attributes:
+      label: Feature Description
+      description: Is your feature request related to a problem? Please describe it clearly.
+      placeholder: I would like TLSign to support...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed-solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the solution you'd like to see added.
+    validations:
+      required: false
