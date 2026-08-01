@@ -169,9 +169,7 @@ app.get('/plist/:filename', (req, res) => {
     res.send(plistXml);
 });
 
-app.get('/health', (req, res) => res.send('OK'));
-
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 8080;
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server live on port ${PORT}`);
+    console.log(`Server live and listening on port ${PORT}`);
 });
