@@ -1,136 +1,139 @@
 const express = require('express');
 const multer = require('multer');
-const { spawn, exec } = require('child_process');
-const path = require('path');
+const cors = require('cors');
 const fs = require('fs');
-const plist = require('plist');
+const path = require('path');
+const { exec } = require('child_process');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
 
-// Multer storage configuration
-const upload = multer({ dest: 'uploads/' });
+app.use(cors());
+app.use(express.static(path.join(__dirname, 'public')));
 
-app.use(express.static('public'));
-app.use('/downloads', express.static('downloads'));
+// Create uploads directory
+const uploadDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+}
 
-// Ensure required working folders exist
-if (!fs.existsSync('uploads')) fs.mkdirSync('uploads');
-if (!fs.existsSync('downloads')) fs.mkdirSync('downloads');
-
-app.post('/api/sign', upload.fields([
-  { name: 'ipa', maxCount: 1 },
-  { name: 'p12', maxCount: 1 },
-  { name: 'mobileprovision', maxCount: 1 }
-]), (req, res) => {
-  // Set headers for Server-Sent Events (Live Terminal Stream)
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Connection', 'keep-alive');
-
-  const log = (msg) => {
-    res.write(`data: ${JSON.stringify({ type: 'log', message: msg })}\n\n`);
-  };
-
-  const sendResult = (data) => {
-    res.write(`data: ${JSON.stringify({ type: 'result', data })}\n\n`);
-    res.end();
-  };
-
-  try {
-    const files = req.files;
-    const { p12_password, custom_bundle_id, custom_app_name } = req.body;
-
-    if (!files.ipa || !files.p12 || !files.mobileprovision) {
-      log('❌ Error: Missing required files (.ipa, .p12, or .mobileprovision).');
-      return sendResult({ success: false, error: 'Missing required files.' });
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => cb(null, uploadDir),
+    filename: (req, file, cb) => {
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        cb(null, uniqueSuffix + '-' + file.originalname);
     }
+});
 
-    log('🚀 Starting Tlsigndev Signing Pipeline...');
+const upload = multer({ storage });
 
-    const ipaPath = files.ipa[0].path;
-    const p12Path = files.p12[0].path;
-    const profilePath = files.mobileprovision[0].path;
-    const ipaSizeMB = files.ipa[0].size / (1024 * 1024);
+app.use('/download', express.static(uploadDir));
 
-    const timestamp = Date.now();
-    const sessionDirName = `session_${timestamp}`;
-    const sessionDirPath = path.join(__dirname, 'downloads', sessionDirName);
-    fs.mkdirSync(sessionDirPath);
+// Helper function to extract metadata from Info.plist inside IPA
+function extractIpaMetadata(ipaPath) {
+    return new Promise((resolve) => {
+        // Find and extract Info.plist from Payload/*.app/Info.plist inside the IPA zip archive
+        const extractCmd = `unzip -p "${ipaPath}" "Payload/*.app/Info.plist" | plistutil -i -`;
 
-    const outputIpaName = `app.ipa`;
-    const outputPath = path.join(sessionDirPath, outputIpaName);
+        exec(extractCmd, (error, stdout) => {
+            if (error || !stdout) {
+                console.error('Failed to extract Info.plist:', error);
+                // Fallback metadata if extraction fails
+                return resolve({
+                    bundleId: 'com.unknown.app',
+                    bundleVersion: '1.0.0',
+                    appName: 'Signed App'
+                });
+            }
 
-    // Build zsign arguments
-    const zsignArgs = [
-      '-k', p12Path,
-      '-m', profilePath,
-      '-o', outputPath
-    ];
+            // Simple XML regex parsing for key-value pairs
+            const getPlistValue = (key) => {
+                const regex = new RegExp(`<key>${key}</key>\\s*<string>(.*?)</string>`, 'i');
+                const match = stdout.match(regex);
+                return match ? match[1] : null;
+            };
 
-    if (p12_password) zsignArgs.push('-p', p12_password);
-    if (custom_bundle_id) zsignArgs.push('-b', custom_bundle_id);
-    if (custom_app_name) zsignArgs.push('-n', custom_app_name);
-    zsignArgs.push(ipaPath);
+            const bundleId = getPlistValue('CFBundleIdentifier') || 'com.unknown.app';
+            const bundleVersion = getPlistValue('CFBundleShortVersionString') || getPlistValue('CFBundleVersion') || '1.0.0';
+            const appName = getPlistValue('CFBundleDisplayName') || getPlistValue('CFBundleName') || 'Signed App';
 
-    log(`[zsign] Executing: zsign -k [cert] -m [profile] -o app.ipa...`);
-
-    // Spawn zsign process to stream logs in real-time
-    const child = spawn('zsign', zsignArgs);
-
-    child.stdout.on('data', (data) => {
-      const lines = data.toString().split('\n').filter(Boolean);
-      lines.forEach(line => log(`[zsign] ${line}`));
+            resolve({ bundleId, bundleVersion, appName });
+        });
     });
+}
 
-    child.stderr.on('data', (data) => {
-      const lines = data.toString().split('\n').filter(Boolean);
-      lines.forEach(line => log(`[zsign-err] ${line}`));
-    });
+// Sign Endpoint
+app.post('/sign', upload.fields([
+    { name: 'ipa', maxCount: 1 },
+    { name: 'p12', maxCount: 1 },
+    { name: 'mobileprovision', maxCount: 1 }
+]), async (req, res) => {
+    try {
+        const ipaFile = req.files['ipa'] ? req.files['ipa'][0] : null;
+        const p12File = req.files['p12'] ? req.files['p12'][0] : null;
+        const provFile = req.files['mobileprovision'] ? req.files['mobileprovision'][0] : null;
+        const password = req.body.password || '';
 
-    child.on('close', (code) => {
-      // Clean up uploaded temporary files immediately
-      if (fs.existsSync(ipaPath)) fs.unlinkSync(ipaPath);
-      if (fs.existsSync(p12Path)) fs.unlinkSync(p12Path);
-      if (fs.existsSync(profilePath)) fs.unlinkSync(profilePath);
-
-      if (code !== 0) {
-        log(`❌ zsign exited with error code ${code}`);
-        fs.rmSync(sessionDirPath, { recursive: true, force: true });
-        return sendResult({ success: false, error: `zsign failed with exit code ${code}` });
-      }
-
-      log('✅ Application successfully re-signed!');
-      log('📦 Extracting Info.plist for OTA Manifest creation...');
-
-      // Extract Info.plist out of the signed IPA
-      const extractCmd = `unzip -p "${outputPath}" "Payload/*.app/Info.plist" > "${path.join(sessionDirPath, 'Info.plist')}"`;
-
-      exec(extractCmd, (plistErr) => {
-        let bundleId = custom_bundle_id || 'com.tlsigndev.app';
-        let appName = custom_app_name || 'Signed App';
-        let version = '1.0.0';
-
-        const plistPath = path.join(sessionDirPath, 'Info.plist');
-        if (!plistErr && fs.existsSync(plistPath)) {
-          try {
-            const parsedPlist = plist.parse(fs.readFileSync(plistPath, 'utf8'));
-            bundleId = custom_bundle_id || parsedPlist.CFBundleIdentifier || bundleId;
-            appName = custom_app_name || parsedPlist.CFBundleDisplayName || parsedPlist.CFBundleName || appName;
-            version = parsedPlist.CFBundleShortVersionString || version;
-            fs.unlinkSync(plistPath);
-            log(`[plist] Parsed Metadata -> Name: "${appName}", Bundle ID: "${bundleId}", Version: "${version}"`);
-          } catch (e) {
-            log('[plist] Warning: Failed to parse Info.plist, using fallback metadata.');
-          }
+        if (!ipaFile || !p12File || !provFile) {
+            return res.status(400).json({ error: 'Missing required files.' });
         }
 
-        // Generate OTA Manifest plist
-        const protocol = req.protocol;
-        const host = req.get('host');
-        const ipaDownloadUrl = `${protocol}://${host}/downloads/${sessionDirName}/${outputIpaName}`;
+        // 1. Extract real bundle metadata from uploaded IPA before signing
+        const meta = await extractIpaMetadata(ipaFile.path);
 
-        const manifestContent = `<?xml version="1.0" encoding="UTF-8"?>
+        const buildId = Date.now();
+        const signedFilename = `signed-${buildId}.ipa`;
+        const outputIpaPath = path.join(uploadDir, signedFilename);
+
+        // 2. Sign IPA with zsign
+        const command = `zsign -k "${p12File.path}" -p "${password}" -m "${provFile.path}" -o "${outputIpaPath}" "${ipaFile.path}"`;
+
+        exec(command, (error, stdout, stderr) => {
+            // Clean up temporary uploads
+            [ipaFile.path, p12File.path, provFile.path].forEach(p => {
+                if (fs.existsSync(p)) fs.unlinkSync(p);
+            });
+
+            if (error) {
+                console.error(`zsign error: ${stderr}`);
+                return res.status(500).json({ error: 'Signing failed', details: stderr });
+            }
+
+            const host = req.get('host');
+            const protocol = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
+            const baseUrl = `${protocol}://${host}`;
+
+            const ipaDownloadUrl = `${baseUrl}/download/${signedFilename}`;
+            
+            // Pass metadata as URL query parameters so the plist generator receives exact details
+            const plistUrl = `${baseUrl}/plist/${signedFilename}?bid=${encodeURIComponent(meta.bundleId)}&v=${encodeURIComponent(meta.bundleVersion)}&name=${encodeURIComponent(meta.appName)}`;
+            const otaInstallUrl = `itms-services://?action=download-manifest&url=${encodeURIComponent(plistUrl)}`;
+
+            res.json({
+                success: true,
+                appName: meta.appName,
+                bundleId: meta.bundleId,
+                version: meta.bundleVersion,
+                downloadUrl: ipaDownloadUrl,
+                otaInstallUrl: otaInstallUrl
+            });
+        });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: 'Internal Server Error' });
+    }
+});
+
+// Dynamic Plist Manifest Endpoint
+app.get('/plist/:filename', (req, res) => {
+    const filename = req.params.filename;
+    const bundleId = req.query.bid || 'com.unknown.app';
+    const bundleVersion = req.query.v || '1.0.0';
+    const appName = req.query.name || 'Signed App';
+
+    const host = req.get('host');
+    const ipaUrl = `https://${host}/download/${filename}`;
+
+    const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -143,7 +146,7 @@ app.post('/api/sign', upload.fields([
                     <key>kind</key>
                     <string>software-package</string>
                     <key>url</key>
-                    <string>${ipaDownloadUrl}</string>
+                    <string>${ipaUrl}</string>
                 </dict>
             </array>
             <key>metadata</key>
@@ -151,7 +154,7 @@ app.post('/api/sign', upload.fields([
                 <key>bundle-identifier</key>
                 <string>${bundleId}</string>
                 <key>bundle-version</key>
-                <string>${version}</string>
+                <string>${bundleVersion}</string>
                 <key>kind</key>
                 <string>software</string>
                 <key>title</key>
@@ -162,44 +165,13 @@ app.post('/api/sign', upload.fields([
 </dict>
 </plist>`;
 
-        const manifestFilename = `${appName.replace(/[^a-zA-Z0-9]/g, '_')}.plist`;
-        fs.writeFileSync(path.join(sessionDirPath, manifestFilename), manifestContent);
-        log('📄 Generated manifest.plist for OTA deployment.');
-
-        const manifestUrl = `${protocol}://${host}/downloads/${sessionDirName}/${manifestFilename}`;
-        const otaInstallUrl = `itms-services://?action=download-manifest&url=${encodeURIComponent(manifestUrl)}`;
-
-        // Dynamic expiration timer setup (10 mins base + 2 mins per 50MB)
-        const cleanupDelayMs = Math.max(10, Math.ceil(10 + (ipaSizeMB / 50) * 2)) * 60 * 1000;
-        log(`⏳ Session scheduled for automatic cleanup in ${Math.round(cleanupDelayMs / 60000)} minutes.`);
-
-        setTimeout(() => {
-          if (fs.existsSync(sessionDirPath)) {
-            fs.rmSync(sessionDirPath, { recursive: true, force: true });
-            console.log(`[Tlsigndev] Cleaned up session directory: ${sessionDirName}`);
-          }
-        }, cleanupDelayMs);
-
-        log('🎉 Process complete!');
-
-        return sendResult({
-          success: true,
-          appName,
-          bundleId,
-          version,
-          otaUrl: otaInstallUrl,
-          directIpaUrl: `/downloads/${sessionDirName}/${outputIpaName}`,
-          expiresInMinutes: Math.round(cleanupDelayMs / 60000)
-        });
-      });
-    });
-
-  } catch (err) {
-    log(`❌ Critical Server Error: ${err.message}`);
-    sendResult({ success: false, error: err.message });
-  }
+    res.header('Content-Type', 'application/x-plist');
+    res.send(plistXml);
 });
 
-app.listen(PORT, () => {
-  console.log(`Tlsigndev server running on port ${PORT}`);
+app.get('/health', (req, res) => res.send('OK'));
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server live on port ${PORT}`);
 });
