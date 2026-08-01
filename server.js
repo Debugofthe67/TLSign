@@ -7,7 +7,12 @@ const { exec } = require('child_process');
 
 const app = express();
 
+// 1. Enable CORS & JSON parsing with high payload limits
 app.use(cors());
+app.use(express.json({ limit: '1000mb' }));
+app.use(express.urlencoded({ limit: '1000mb', extended: true }));
+
+// Serve public files (frontend UI)
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Create uploads directory
@@ -16,28 +21,34 @@ if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
 }
 
+// 2. Direct-to-Disk Multer Storage (Prevents RAM lockup on large files)
 const storage = multer.diskStorage({
     destination: (req, file, cb) => cb(null, uploadDir),
     filename: (req, file, cb) => {
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, uniqueSuffix + '-' + file.originalname);
+        cb(null, uniqueSuffix + '-' + file.originalname.replace(/\s+/g, '_'));
     }
 });
 
-const upload = multer({ storage });
+const upload = multer({
+    storage: storage,
+    limits: {
+        fileSize: 1000 * 1024 * 1024, // 1 GB limit
+        fieldSize: 1000 * 1024 * 1024
+    }
+});
 
+// Serve signed IPAs for download
 app.use('/download', express.static(uploadDir));
 
-// Helper function to extract metadata from Info.plist inside IPA
+// Helper: Extract real metadata from uploaded IPA using unzip + plistutil
 function extractIpaMetadata(ipaPath) {
     return new Promise((resolve) => {
-        // Find and extract Info.plist from Payload/*.app/Info.plist inside the IPA zip archive
         const extractCmd = `unzip -p "${ipaPath}" "Payload/*.app/Info.plist" | plistutil -i -`;
 
         exec(extractCmd, (error, stdout) => {
             if (error || !stdout) {
-                console.error('Failed to extract Info.plist:', error);
-                // Fallback metadata if extraction fails
+                console.error('Info.plist extraction failed:', error?.message);
                 return resolve({
                     bundleId: 'com.unknown.app',
                     bundleVersion: '1.0.0',
@@ -45,7 +56,6 @@ function extractIpaMetadata(ipaPath) {
                 });
             }
 
-            // Simple XML regex parsing for key-value pairs
             const getPlistValue = (key) => {
                 const regex = new RegExp(`<key>${key}</key>\\s*<string>(.*?)</string>`, 'i');
                 const match = stdout.match(regex);
@@ -61,12 +71,14 @@ function extractIpaMetadata(ipaPath) {
     });
 }
 
-// Sign Endpoint
+// Main Signing Endpoint
 app.post('/sign', upload.fields([
     { name: 'ipa', maxCount: 1 },
     { name: 'p12', maxCount: 1 },
     { name: 'mobileprovision', maxCount: 1 }
 ]), async (req, res) => {
+    console.log('Upload received. Extracting metadata...');
+    
     try {
         const ipaFile = req.files['ipa'] ? req.files['ipa'][0] : null;
         const p12File = req.files['p12'] ? req.files['p12'][0] : null;
@@ -74,39 +86,42 @@ app.post('/sign', upload.fields([
         const password = req.body.password || '';
 
         if (!ipaFile || !p12File || !provFile) {
-            return res.status(400).json({ error: 'Missing required files.' });
+            return res.status(400).json({ error: 'Missing required files (IPA, P12, or MobileProvision).' });
         }
 
-        // 1. Extract real bundle metadata from uploaded IPA before signing
+        // 1. Extract metadata from upload
         const meta = await extractIpaMetadata(ipaFile.path);
 
         const buildId = Date.now();
         const signedFilename = `signed-${buildId}.ipa`;
         const outputIpaPath = path.join(uploadDir, signedFilename);
 
-        // 2. Sign IPA with zsign
+        console.log(`Signing application: ${meta.appName} (${meta.bundleId})`);
+
+        // 2. Run zsign command
         const command = `zsign -k "${p12File.path}" -p "${password}" -m "${provFile.path}" -o "${outputIpaPath}" "${ipaFile.path}"`;
 
-        exec(command, (error, stdout, stderr) => {
-            // Clean up temporary uploads
+        exec(command, { maxBuffer: 1024 * 1024 * 50 }, (error, stdout, stderr) => {
+            // Clean up temporary certificate & source IPA files
             [ipaFile.path, p12File.path, provFile.path].forEach(p => {
                 if (fs.existsSync(p)) fs.unlinkSync(p);
             });
 
             if (error) {
                 console.error(`zsign error: ${stderr}`);
-                return res.status(500).json({ error: 'Signing failed', details: stderr });
+                return res.status(500).json({ error: 'Signing process failed', details: stderr });
             }
 
+            // Construct URLs
             const host = req.get('host');
             const protocol = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
             const baseUrl = `${protocol}://${host}`;
 
             const ipaDownloadUrl = `${baseUrl}/download/${signedFilename}`;
-            
-            // Pass metadata as URL query parameters so the plist generator receives exact details
             const plistUrl = `${baseUrl}/plist/${signedFilename}?bid=${encodeURIComponent(meta.bundleId)}&v=${encodeURIComponent(meta.bundleVersion)}&name=${encodeURIComponent(meta.appName)}`;
             const otaInstallUrl = `itms-services://?action=download-manifest&url=${encodeURIComponent(plistUrl)}`;
+
+            console.log('Signing complete! Returning OTA link.');
 
             res.json({
                 success: true,
@@ -118,12 +133,12 @@ app.post('/sign', upload.fields([
             });
         });
     } catch (err) {
-        console.error(err);
+        console.error('Server execution error:', err);
         res.status(500).json({ error: 'Internal Server Error' });
     }
 });
 
-// Dynamic Plist Manifest Endpoint
+// Plist Endpoint for iOS OTA
 app.get('/plist/:filename', (req, res) => {
     const filename = req.params.filename;
     const bundleId = req.query.bid || 'com.unknown.app';
@@ -169,7 +184,15 @@ app.get('/plist/:filename', (req, res) => {
     res.send(plistXml);
 });
 
+// Root & Health check routes
+app.get('/health', (req, res) => res.send('OK'));
+
+// Start Server and set connection timeouts
 const PORT = process.env.PORT || 8080;
-app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server live and listening on port ${PORT}`);
+const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`TLSign Server listening on port ${PORT}`);
 });
+
+// 3. Extend HTTP Server Keep-Alive & Connection Timeouts for large uploads
+server.keepAliveTimeout = 600000; // 10 minutes
+server.headersTimeout = 605000;   // slightly higher than keepAliveTimeout
