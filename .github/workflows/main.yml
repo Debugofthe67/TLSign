@@ -1,0 +1,76 @@
+name: macOS Native Code Signing
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  sign-macos-native:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install & Configure Apple Certificate & Provisioning Profile
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.MOBILEPROVISION_BASE64 }}
+        run: |
+          # Create temporary variables and directories
+          CERTIFICATE_PATH=$RUNNER_TEMP/build_certificate.p12
+          PP_PATH=$RUNNER_TEMP/build_pp.mobileprovision
+          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
+
+          # Decode base64 contents to binary files
+          echo -n "$BUILD_CERTIFICATE_BASE64" | base64 --decode -o $CERTIFICATE_PATH
+          echo -n "$BUILD_PROVISION_PROFILE_BASE64" | base64 --decode -o $PP_PATH
+
+          # Create isolated temporary keychain
+          KEYCHAIN_PASSWORD=$(openssl rand -base64 12)
+          security create-keychain -p "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+          security set-keychain-settings -lut 21600 $KEYCHAIN_PATH
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+
+          # Import .p12 certificate into temporary keychain
+          security import $CERTIFICATE_PATH -k $KEYCHAIN_PATH -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+          security list-keychains -s $KEYCHAIN_PATH
+
+          # Install Provisioning Profile into system location
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          cp $PP_PATH ~/Library/MobileDevice/Provisioning\ Profiles/
+
+      - name: Sign IPA via Native macOS Toolchain
+        run: |
+          # 1. Unzip the target IPA
+          unzip -q secrets/app.ipa -d $RUNNER_TEMP/Payload
+
+          # 2. Embed Provisioning Profile into the .app directory
+          APP_PATH=$(find $RUNNER_TEMP/Payload -name "*.app" | head -n 1)
+          cp $RUNNER_TEMP/build_pp.mobileprovision "$APP_PATH/embedded.mobileprovision"
+
+          # 3. Extract Certificate Identity Name from keychain
+          CERT_IDENTITY=$(security find-identity -v -p codesigning $RUNNER_TEMP/app-signing.keychain-db | grep -o '"[^"]*"' | head -n 1 | tr -d '"')
+
+          # 4. Perform native macOS signing
+          codesign --force --sign "$CERT_IDENTITY" --timestamp "$APP_PATH"
+
+          # 5. Package back into signed IPA
+          cd $RUNNER_TEMP
+          zip -qr $GITHUB_WORKSPACE/signed_output.ipa Payload
+
+      - name: Clean Up Keychains and Credentials
+        if: always()
+        run: |
+          security delete-keychain $RUNNER_TEMP/app-signing.keychain-db
+          rm -rf ~/Library/MobileDevice/Provisioning\ Profiles/*
+
+      - name: Upload Signed IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-signed-app
+          path: signed_output.ipa
+          retention-days: 7
