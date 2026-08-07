@@ -105,4 +105,4 @@ This project is released under a **Custom Source-Available / Non-Commercial Lice
 * **Hosting Restriction:** Public hosting of this application as a multi-tenant web service or software-as-a-service (SaaS) is strictly prohibited.
 * **Distribution Limitation:** Re-distribution of modified or unmodified source code to third parties without prior written permission is prohibited.
 
-For full details, please review the official [License](https://github.com/debugofthe67/Tlsign/blob/main/LICENSE) file located in the repository.
+For full details, please review the official [License](https://github.com/Debugofthe67/TLSign/tree/main?tab=License-1-ov-file) file located in the repository.
