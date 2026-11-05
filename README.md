@@ -34,7 +34,7 @@ TLSign provides a web browser interface for uploading and digitally signing iOS 
 ### Clone Repository
 
 ```bash
-git clone https://github.com/debugofhe67/TLSign
+git clone https://github.com/debugofhe67/TLSign.git
 cd TLSign
 ```
 
