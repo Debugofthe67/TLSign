@@ -95,7 +95,7 @@ npm start
 
 ## Licensing Terms
 
-Copyright (c) 2026 **debugofthe67**
+Copyright &copy; 2026 **debugofthe67 (TP67)**
 
 This project is released under a **Custom Source-Available / Non-Commercial License**.
 
