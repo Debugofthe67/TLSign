@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FAQ – TLSign iOS IPA Signer</title>
+  <meta name="description" content="Frequently asked questions about TLSign, in-memory iOS IPA signing, Over-The-Air (OTA) installation, certificates, and troubleshooting.">
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --card: rgba(255, 255, 255, 0.92);
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #007aff;
+      --accent-soft: rgba(0, 122, 255, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 24px 16px 56px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .container {
+      max-width: 700px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 28px;
+      animation: fadeSlideUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: var(--text);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+    }
+
+    .back-link {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--accent);
+      text-decoration: none;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+
+    .back-link:hover {
+      background: rgba(0, 122, 255, 0.15);
+      transform: translateX(-2px);
+    }
+
+    .back-link:active {
+      transform: scale(0.97);
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+      animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+    }
+
+    h1 {
+      font-size: 1.9rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+
+    .faq-card {
+      background: var(--card);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 20px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.045);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      animation: fadeSlideUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+    }
+
+    .faq-item {
+      border-bottom: 1px solid var(--border);
+      transition: background-color 0.2s ease;
+    }
+
+    .faq-item:last-child {
+      border-bottom: none;
+    }
+
+    .faq-question {
+      width: 100%;
+      background: none;
+      border: none;
+      text-align: left;
+      padding: 18px 22px;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.98rem;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+
+    .faq-question:hover {
+      background-color: rgba(0, 0, 0, 0.02);
+    }
+
+    .faq-item.open .faq-question {
+      color: var(--accent);
+    }
+
+    .chevron {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      color: var(--muted);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+    }
+
+    .faq-item.open .chevron {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+
+    .faq-answer-wrapper {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .faq-item.open .faq-answer-wrapper {
+      grid-template-rows: 1fr;
+    }
+
+    .faq-answer-inner {
+      overflow: hidden;
+    }
+
+    .answer {
+      padding: 0 22px 20px;
+      color: #374151;
+      font-size: 0.94rem;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .faq-item.open .answer {
+      opacity: 1;
+      transform: translateY(0);
+      transition-delay: 0.05s;
+    }
+
+    .answer p + p {
+      margin-top: 10px;
+    }
+
+    .answer code {
+      background: #f3f4f6;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.87em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #1f2937;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 30px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+    }
+
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="topbar">
+      <a href="index.html" class="brand">TLSign</a>
+      <a href="index.html" class="back-link">← Back to Signer</a>
+    </nav>
+
+    <header>
+      <h1>Frequently Asked Questions</h1>
+      <p class="subtitle">Everything you need to know about in-memory IPA signing and OTA installation.</p>
+    </header>
+
+    <main class="faq-card" id="faqList">
+      <div class="faq-item open">
+        <button class="faq-question" aria-expanded="true">
+          <span>1. What is TLSign and how does it work?</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </button>
+        <div class="faq-answer-wrapper">
+          <div class="faq-answer-inner">
+            <div class="answer">
+              <p>TLSign is a lightweight, web-based iOS IPA signer. You provide an unsigned <code>.ipa</code> file, your <code>.p12</code> signing certificate, its password, and a matching <code>.mobileprovision</code> profile.</p>
+              <p>TLSign signs the package and generates an HTTPS <code>manifest.plist</code> so you can install the app directly onto your iPhone or iPad Over-The-Air (OTA) without needing a Mac or desktop computer.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-question" aria-expanded="false">
+          <span>2. Are my certificates, passwords, or IPAs saved on the server?</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </button>
+        <div class="faq-answer-wrapper">
+          <div class="faq-answer-inner">
+            <div class="answer">
+              <p>No—never. TLSign does <strong>not</strong> use temporary disk storage or a database to store your files. Everything is processed strictly in memory (RAM) during the signing request and discarded as soon as the session finishes.</p>
+              <p>Your <code>.p12</code> certificate, password, and <code>.mobileprovision</code> file are never written to disk or logged.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-question" aria-expanded="false">
+          <span>3. Which iOS and iPadOS versions are supported?</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </button>
+        <div class="faq-answer-wrapper">
+          <div class="faq-answer-inner">
+            <div class="answer">
+              <p>Apple's <code>itms-services://</code> OTA installation protocol works all the way from <strong>iOS 4.0 up to iOS 27</strong> (and corresponding iPadOS versions), as long as the <code>.ipa</code> itself supports your device's architecture and minimum OS version.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-question" aria-expanded="false">
+          <span>4. Why won't the "Install Application (OTA)" button work?</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </button>
+        <div class="faq-answer-wrapper">
+          <div class="faq-answer-inner">
+            <div class="answer">
+              <p>Make sure you open TLSign directly in <strong>Safari</strong> on your iPhone or iPad. In-app browsers (such as Discord, Reddit, or TikTok) block Apple's <code>itms-services://</code> installation prompt.</p>
+              <p>Also keep the Safari tab open while the app icon downloads on your Home Screen—if the in-memory session closes before iOS finishes fetching the package, the install will stall.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-question" aria-expanded="false">
+          <span>5. What does "Unable to Verify App" or "Integrity Could Not Be Verified" mean?</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </button>
+        <div class="faq-answer-wrapper">
+          <div class="faq-answer-inner">
+            <div class="answer">
+              <p>This error comes directly from iOS and usually means one of four things:</p>
+              <p>1. <strong>Device UDID Missing:</strong> If using an Ad-Hoc or Development profile, your device's UDID must be included inside that <code>.mobileprovision</code> file.<br>
+              2. <strong>Mismatched Cert &amp; Profile:</strong> Your <code>.p12</code> certificate does not match the provisioning profile you uploaded.<br>
+              3. <strong>Revoked or Expired Certificate:</strong> Apple revoked the certificate, or it has passed its expiration date.<br>
+              4. <strong>Untrusted Profile:</strong> You still need to trust the developer or enterprise certificate in Settings.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-question" aria-expanded="false">
+          <span>6. How do I trust my installed app (iOS 18+ restart &amp; Developer Mode)?</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </button>
+        <div class="faq-answer-wrapper">
+          <div class="faq-answer-inner">
+            <div class="answer">
+              <p>After installing an IPA signed with a developer or enterprise certificate, open <strong>Settings → General → VPN &amp; Device Management</strong> and select the certificate profile. On <strong>iOS 18 and later</strong>, you must tap <strong>Allow &amp; Restart</strong> so your device reboots to trust the profile.</p>
+              <p>Note that <strong>Developer Mode</strong> (under <strong>Settings → Privacy &amp; Security → Developer Mode</strong>) is only required on newer iOS versions when sideloading an IPA signed with a personal Apple ID.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" aria-expanded="false">
+          <span>7. Why did signing fail with a password or certificate error?</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </button>
+        <div class="faq-answer-wrapper">
+          <div class="faq-answer-inner">
+            <div class="answer">
+              <p>Double-check that your <code>.p12</code> password has no leading or trailing spaces, and ensure your <code>.p12</code> actually contains a private key (certificates exported without their private key cannot sign apps).</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-question" aria-expanded="false">
+          <span>8. Can I use a free Apple ID with TLSign?</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </button>
+        <div class="faq-answer-wrapper">
+          <div class="faq-answer-inner">
+            <div class="answer">
+              <p>No. TLSign requires an exported <code>.p12</code> certificate and <code>.mobileprovision</code> file, which come from a paid Apple Developer account ($99/year) or an individual developer signing certificate.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-question" aria-expanded="false">
+          <span>9. How long do signed apps stay valid?</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </button>
+        <div class="faq-answer-wrapper">
+          <div class="faq-answer-inner">
+            <div class="answer">
+              <p>Apps signed with a standard Apple Distribution or Ad-Hoc certificate remain valid for up to <strong>1 year</strong> (or until the expiration date of your provisioning profile), unless Apple revokes the certificate earlier.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-question" aria-expanded="false">
+          <span>10. What is "Download Raw .IPA" for?</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </button>
+        <div class="faq-answer-wrapper">
+          <div class="faq-answer-inner">
+            <div class="answer">
+              <p>If you are signing on a computer, want to keep an archive of your already-signed <code>.ipa</code>, or plan to install it later through another tool (like Apple Configurator or TrollStore), you can save the signed package directly.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <button class="faq-question" aria-expanded="false">
+          <span>11. Do I need anti-revoke DNS profiles with TLSign?</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </button>
+        <div class="faq-answer-wrapper">
+          <div class="faq-answer-inner">
+            <div class="answer">
+              <p>It depends on the certificate you use:</p>
+              <p>• <strong>Your Own Developer Cert:</strong> No. If you sign with your own personal Apple Developer certificate, you do not need DNS blocking profiles and do not have to worry about DNS-leak blacklists.<br>
+              • <strong>Leaked / Public Enterprise &amp; Ad-Hoc Certs:</strong> Yes. If you upload a shared or leaked public certificate that Apple has already revoked, you will need an anti-revoke DNS profile active before installing so iOS doesn't block or blacklist it.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+      <div class="faq-item">
+        <button class="faq-question" aria-expanded="false">
+          <span>12. Is TLSign meant for piracy?</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </button>
+        <div class="faq-answer-wrapper">
+          <div class="faq-answer-inner">
+            <div class="answer">
+              <p>No. TLSign is strictly an open-source signing utility designed for testing your own apps, installing open-source or developer-permitted IPAs (such as <strong>LiveContainer</strong> and apps officially distributed as <code>.ipa</code> releases), and preserving legitimate app backups on devices you own.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer>
+      <p><a href="index.html">TLSign iOS Signer</a> • 100% In-Memory • Open-Source &amp; Privacy-First</p>
+    </footer>
+  </div>
+
+  <script>
+    document.querySelectorAll('.faq-question').forEach((button) => {
+      button.addEventListener('click', () => {
+        const item = button.closest('.faq-item');
+        const isOpen = item.classList.contains('open');
+
+        item.classList.toggle('open');
+        button.setAttribute('aria-expanded', String(!isOpen));
+      });
+    });
+  </script>
+</body>
+</html>
