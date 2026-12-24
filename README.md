@@ -93,16 +93,16 @@ npm start
 
 ---
 
-## Licensing Terms
+<h2>Licensing Terms</h2>
+<p>Copyright © 2026 debugofthe67 (TP67)</p>
+<p>This project is free, open-source software released under the <strong>GNU Affero General Public License v3.0 (AGPLv3)</strong>.</p>
 
-Copyright &copy; 2026 **debugofthe67 (TP67)**
-
-This project is released under a **Custom Source-Available / Non-Commercial License**.
-
-### Usage Conditions:
-* **Private Use Only:** You are permitted to view, download, compile, and modify this source code strictly for personal or internal evaluation purposes.
-* **Commercial Restriction:** You may not sell, rent, lease, or monetize this software or services derived directly from it.
-* **Hosting Restriction:** Public hosting of this application as a multi-tenant web service or software-as-a-service (SaaS) is strictly prohibited.
-* **Distribution Limitation:** Re-distribution of modified or unmodified source code to third parties without prior written permission is prohibited.
+<h3>Usage Conditions:</h3>
+<ul>
+  <li><strong>Build &amp; Host Your Own Signer:</strong> You are free to use, modify, fork, and host this code to power your own IPA signer or distribution utility.</li>
+  <li><strong>Must Remain Open Source:</strong> Any modified version, derivative signer, or hosted web service using this code must also be released as open-source under the AGPLv3 license, with full source code made available to its users.</li>
+  <li><strong>Attribution Required:</strong> You must retain the original copyright notices and include a copy of the AGPLv3 license.</li>
+  <li><strong>No Warranty:</strong> This software is distributed in the hope that it will be useful, but without any warranty.</li>
+</ul>
 
 For full details, please review the official [License](https://github.com/Debugofthe67/TLSign/tree/main?tab=License-1-ov-file) file located in the repository.
