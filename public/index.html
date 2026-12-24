@@ -34,6 +34,7 @@
 
         #actionArea { text-align: center; }
         #actionArea br { display: none; }
+        .btn-faq { display: inline-block; margin-top: 14px; padding: 9px 18px; border-radius: 999px; background: var(--soft); color: var(--accent); font-size: 0.9rem; font-weight: 600; text-decoration: none; }
         .btn-install { display: block; margin: 16px 0 12px; padding: 14px; border-radius: 12px; background: #137a37; color: #fff; font-weight: 600; text-decoration: none; }
         /* overrides the inline color the script sets on the download link */
         #actionArea a:not(.btn-install) { color: var(--accent) !important; }
@@ -45,6 +46,7 @@
     <header>
         <h2>TLSign iOS Signer</h2>
         <p>Add your files, then sign and install.</p>
+        <a href="faq.html" class="btn-faq">How it works</a>
     </header>
 
     <form id="signForm">
@@ -122,7 +124,7 @@ form.addEventListener('submit', (e) => {
             
             actionArea.innerHTML = `
                 <br>
-                <a href="${data.otaInstallUrl}" class="btn-install">📱 Install Application (OTA)</a>
+                <a href="${data.otaInstallUrl}" class="btn-install">Install Application (OTA)</a>
                 <br><br>
                 <a href="${data.downloadUrl}" style="color: #94a3b8; font-size: 0.85rem;">Download Raw .IPA</a>
             `;
